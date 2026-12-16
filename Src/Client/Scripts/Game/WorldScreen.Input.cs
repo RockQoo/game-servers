@@ -46,10 +46,11 @@ public partial class WorldScreen
             _cameraYaw = Mathf.Wrap(_cameraYaw - (drag.Relative.X * CameraTurnPerPixel), -Mathf.Pi, Mathf.Pi);
         }
 
+        // 커서 아래 상점 주인·봇이 먼저다. 빈 바닥이면 기본 공격(대상이 없어도 보는 방향으로).
         if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } click
-            && !TryClickNpc(click.Position))
+            && !TryClickNpc(click.Position) && !TrySelectBotAt(click.Position))
         {
-            SelectBotAt(click.Position);
+            PressBasicAttack();
         }
     }
 
@@ -60,23 +61,11 @@ public partial class WorldScreen
             case Key.Space:
                 TryDodge(LastMoveDirection());
                 break;
-            case Key.Key1:
-                TryAttackNearest(0);
+            case >= Key.Key1 and <= Key.Key9:
+                UseQuickSlot((Int32)(key.PhysicalKeycode - Key.Key1));
                 break;
-            case Key.Key2:
-                TryAttackNearest(1);
-                break;
-            case Key.Key3:
-                TryAttackNearest(2);
-                break;
-            case Key.Key4:
-                TryAttackNearest(Key4SkillSlot);
-                break;
-            case Key.Key5:
-                UsePotion(isMpPotion: false);
-                break;
-            case Key.Key6:
-                UsePotion(isMpPotion: true);
+            case Key.Key0:
+                UseQuickSlot(QuickSlotLayout.Count - 1);
                 break;
         }
     }
@@ -95,6 +84,9 @@ public partial class WorldScreen
             case Key.M:
                 _hud.ToggleMail();
                 break;
+            case Key.K:
+                _hud.ToggleSkills();
+                break;
             case Key.Escape:
                 _hud.CloseWindows();
                 break;
@@ -112,9 +104,9 @@ public partial class WorldScreen
                 _hitFeel.IsHitStopOn = !_hitFeel.IsHitStopOn;
                 _hud.AddSystemLine(_hitFeel.IsHitStopOn ? "히트스톱을 켰습니다(내가 때리거나 맞으면 잠깐 멈칫). (H로 끄기)" : "히트스톱을 껐습니다.");
                 break;
-            case Key.K:
+            case Key.J:
                 _hitFeel.IsShakeOn = !_hitFeel.IsShakeOn;
-                _hud.AddSystemLine(_hitFeel.IsShakeOn ? "화면 흔들림을 켰습니다. (K로 끄기)" : "화면 흔들림을 껐습니다.");
+                _hud.AddSystemLine(_hitFeel.IsShakeOn ? "화면 흔들림을 켰습니다. (J로 끄기)" : "화면 흔들림을 껐습니다.");
                 break;
             case Key.F2:
                 _isTouring = !_isTouring;
@@ -141,7 +133,7 @@ public partial class WorldScreen
                 break;
             case Key.P:
                 _isPvpOn = !_isPvpOn;
-                _hud.AddSystemLine(_isPvpOn ? "PvP를 켰습니다. 1·2가 가장 가까운 플레이어도 때립니다(경계 너머 포함). (P로 끄기)"
+                _hud.AddSystemLine(_isPvpOn ? "PvP를 켰습니다. 자동 공격이 가장 가까운 플레이어도 고릅니다(경계 너머 포함). (P로 끄기)"
                         : "PvP를 껐습니다. 몬스터만 때립니다.");
                 break;
         }
@@ -183,10 +175,9 @@ public partial class WorldScreen
             link.Send(PacketId.C2ZMove, Packets.Move(_x, _y));
         }
 
-        const float edge = 0.01f;
         var step = direction.Normalized() * (Packets.DodgeDistance - DodgeDistanceMargin);
-        var to = (X: Math.Clamp(_x + step.X, edge, ZoneLayout.WorldMaxX - edge),
-            Y: Math.Clamp(_y + step.Y, edge, ZoneLayout.WorldMaxY - edge));
+        var to = (X: Math.Clamp(_x + step.X, WorldEdgeMargin, ZoneLayout.WorldMaxX - WorldEdgeMargin),
+            Y: Math.Clamp(_y + step.Y, WorldEdgeMargin, ZoneLayout.WorldMaxY - WorldEdgeMargin));
         link.Send(PacketId.C2ZDodge, new Packets.C2ZDodge(new Packets.Position(to.X, to.Y)).ToBytes());
         _hud.IncrementSent();
 
@@ -198,6 +189,7 @@ public partial class WorldScreen
         _dodgeLockUntil = Now + DodgeLockSeconds;
         _dodgeInvulnUntil = Now + (Packets.DodgeInvulnMs / SkillSpec.MsPerSecond);
         _dodges++;
+        _combo.Reset();
         _mine?.Dodge(ToWorld(to.X, to.Y), isBlink: _myClass.Key == "mage");
     }
 
@@ -225,98 +217,5 @@ public partial class WorldScreen
         }
 
         return isDoubleTap;
-    }
-
-    private Vector2 LastMoveDirection()
-    {
-        var input = Vector2.Zero;
-        if (Input.IsPhysicalKeyPressed(Key.A) || Input.IsPhysicalKeyPressed(Key.Left)) input.X -= 1;
-        if (Input.IsPhysicalKeyPressed(Key.D) || Input.IsPhysicalKeyPressed(Key.Right)) input.X += 1;
-        if (Input.IsPhysicalKeyPressed(Key.W) || Input.IsPhysicalKeyPressed(Key.Up)) input.Y += 1;
-        if (Input.IsPhysicalKeyPressed(Key.S) || Input.IsPhysicalKeyPressed(Key.Down)) input.Y -= 1;
-        return input == Vector2.Zero ? ScreenToGround(new Vector2(0, 1)) : ScreenToGround(input);
-    }
-
-    private void MoveLocal(float dt)
-    {
-        dt = MoveCorrection.ClampStepSeconds(dt);
-        var direction = Vector2.Zero;
-        if (_myHp <= 0)
-        {
-            // 쓰러진 동안은 서버도 이동을 받지 않는다
-            return;
-        }
-
-        if (Now < _dodgeLockUntil)
-        {
-            // 구르는 중·밀린 직후: 서버가 정한 자리에서 다시 걷는다
-            return;
-        }
-
-        if (OfflineDemoDirection() is { } demo)
-        {
-            direction = demo;
-        }
-        else if (ShopWalkDirection() is { } toShop)
-        {
-            direction = toShop;
-        }
-        else if (_isTouring)
-        {
-            // 룻 바로 위에 서면 멈춰서 줍기 결과를 기다린다.
-            if (NearestLoot() is { } loot)
-            {
-                var toLoot = new Vector2(loot.X - _x, loot.Y - _y);
-                direction = toLoot.Length() > 1f ? toLoot.Normalized() : Vector2.Zero;
-            }
-            else
-            {
-                var (tx, ty) = _tourPoints[_tourIndex];
-                var toPoint = new Vector2(tx - _x, ty - _y);
-                if (toPoint.Length() < 2f)
-                {
-                    _tourIndex = (_tourIndex + 1) % _tourPoints.Length;
-                }
-
-                direction = toPoint.Normalized();
-            }
-        }
-        else if (_main.Options.Goto is { } point && !_hasReachedGoto)
-        {
-            // --goto: 도착한 뒤에는 손으로 움직일 수 있다.
-            var toPoint = new Vector2(point.X - _x, point.Y - _y);
-            if (toPoint.Length() <= _myClass.MoveSpeed * dt)
-            {
-                // 딱 맞춰 선다: 넘어가 되돌아오며 떨지 않게
-                (_x, _y) = point;
-                _isMoveDirty = true;
-                _steppedAt = Now;
-                _hasReachedGoto = true;
-                return;
-            }
-
-            direction = toPoint;
-        }
-        else if (!UiKit.IsTyping(GetViewport()))
-        {
-            if (Input.IsPhysicalKeyPressed(Key.A) || Input.IsPhysicalKeyPressed(Key.Left)) direction.X -= 1;
-            if (Input.IsPhysicalKeyPressed(Key.D) || Input.IsPhysicalKeyPressed(Key.Right)) direction.X += 1;
-            if (Input.IsPhysicalKeyPressed(Key.W) || Input.IsPhysicalKeyPressed(Key.Up)) direction.Y += 1;
-            if (Input.IsPhysicalKeyPressed(Key.S) || Input.IsPhysicalKeyPressed(Key.Down)) direction.Y -= 1;
-            direction = ScreenToGround(direction);
-        }
-
-        if (direction == Vector2.Zero)
-        {
-            return;
-        }
-
-        direction = direction.Normalized() * _myClass.MoveSpeed * dt;
-        // 월드 밖 좌표는 맡는 존이 없어 서버가 이동을 처리할 곳을 못 찾는다.
-        const float edge = 0.01f;
-        _x = Math.Clamp(_x + direction.X, edge, ZoneLayout.WorldMaxX - edge);
-        _y = Math.Clamp(_y + direction.Y, edge, ZoneLayout.WorldMaxY - edge);
-        _isMoveDirty = true;
-        _steppedAt = Now;
     }
 }

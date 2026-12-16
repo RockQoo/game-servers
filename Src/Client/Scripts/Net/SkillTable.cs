@@ -64,6 +64,11 @@ public readonly record struct SkillSpec(
 
     public string Describe()
     {
+        if (CasterMove == SkillMove.Blink)
+        {
+            return $"{Name}(앞으로 {MoveDistance:0.#} 순간 이동, {Cooldown:0.0#}초마다)";
+        }
+
         if (IsSelf)
         {
             return $"{Name}({DurationMs / MsPerSecond:0.#}초 동안, {Cooldown:0.0#}초마다)";
@@ -80,7 +85,8 @@ public readonly record struct SkillSpec(
                 : $"직선 {Size:0.#}x{Width:0.#}",
         };
         var cast = CastMs > 0 ? $", 시전 {CastMs / MsPerSecond:0.0#}초" : "";
-        return $"{Name}({shape}{cast}, {Cooldown:0.0#}초마다 {Damage})";
+        var lunge = IsLunge ? $", 돌진 {MoveDistance:0.#}" : "";
+        return $"{Name}({shape}{cast}{lunge}, {Cooldown:0.0#}초마다 {Damage})";
     }
 }
 

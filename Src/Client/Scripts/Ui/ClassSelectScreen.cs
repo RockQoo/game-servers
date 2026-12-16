@@ -189,8 +189,9 @@ public partial class ClassSelectScreen : Node, IPacketScreen
         {
             _buttons.Add(UiKit.Button(box, spec.Name, () => Choose(spec)));
             var stats = UiKit.Label(box,
-                $"HP {spec.MaxHp} · 이동 {spec.MoveSpeed:0.#} · "
-                + string.Join(" · ", spec.Skills.Select((skill, index) => $"{index + 1} {skill.Describe()}")),
+                $"HP {spec.MaxHp} · 이동 {spec.MoveSpeed:0.#} · 좌클릭 "
+                + string.Join(" → ", spec.BasicSkills.Select(skill => skill.Describe()))
+                + $" · 퀵슬롯 기술 {spec.QuickSkills.Count}개",
                 UiKit.SmallFontSize, UiKit.Muted);
             stats.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         }

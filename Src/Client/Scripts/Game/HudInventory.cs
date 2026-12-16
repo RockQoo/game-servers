@@ -223,7 +223,7 @@ public partial class Hud
         _bagGrid.AddThemeConstantOverride("h_separation", BagGridSeparation);
         _bagGrid.AddThemeConstantOverride("v_separation", BagGridSeparation);
         box.AddChild(_bagGrid);
-        UiKit.Label(box, "칸에 마우스를 올리면 이름이 보입니다  ·  물약 칸을 누르면 먹습니다  ·  I 또는 Esc로 닫기",
+        UiKit.Label(box, "칸에 마우스를 올리면 이름이 보입니다  ·  물약 칸을 누르면 먹습니다(퀵슬롯으로 끌어 놓기)  ·  I 또는 Esc로 닫기",
             UiKit.HintFontSize, UiKit.Muted);
         SetBag([]);
     }
@@ -234,6 +234,7 @@ public partial class Hud
         if (_bagWindow.Visible)
         {
             _mailWindow.Visible = false;
+            _skillWindow.Visible = false;
         }
     }
 
@@ -277,17 +278,21 @@ public partial class Hud
         var isPotion = GameData.Instance.ItemTable.Find(stack.TemplateId) is { } item && Shop.IsPotion(item);
         var slot = Slot(
             $"{LootView.NameOf(stack.TemplateId)} x{stack.Count}\nitemId " +
-            $"{stack.ItemId}{(isPotion ? "\n눌러서 먹기" : string.Empty)}");
+            $"{stack.ItemId}{(isPotion ? "\n눌러서 먹기 · 끌어서 퀵슬롯에 놓기" : string.Empty)}");
         if (isPotion)
         {
             slot.MouseDefaultCursorShape = Control.CursorShape.PointingHand;
+            // 뗄 때 먹는다: 누르는 순간 먹으면 퀵슬롯으로 끌 수 없다(끌기를 마친 뗌은 이 칸에 오지 않는다).
             slot.GuiInput += @event =>
             {
-                if (@event is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left })
+                if (@event is InputEventMouseButton { Pressed: false, ButtonIndex: MouseButton.Left })
                 {
                     _world.UseItem(stack.ItemId);
                 }
             };
+            var data = QuickSlot.Item(stack.TemplateId).Encode();
+            slot.SetDragForwarding(Callable.From((Vector2 _) => DragOut(slot, LootView.NameOf(stack.TemplateId), data)),
+                Callable.From((Vector2 _, Variant _) => false), Callable.From((Vector2 _, Variant _) => { }));
         }
 
         var center = new CenterContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
@@ -348,6 +353,7 @@ public partial class Hud
         if (_mailWindow.Visible)
         {
             _bagWindow.Visible = false;
+            _skillWindow.Visible = false;
         }
     }
 
@@ -355,6 +361,7 @@ public partial class Hud
     {
         _bagWindow.Visible = false;
         _mailWindow.Visible = false;
+        _skillWindow.Visible = false;
         CloseShop();
     }
 

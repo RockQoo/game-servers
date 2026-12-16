@@ -12,8 +12,8 @@ public readonly partial record struct ClassSpec
     public IReadOnlyList<SkillSpec> QuickSkills { get; init; } = [];
 
     /// <summary>
-    /// 임시 키 1·2·3·4(좌클릭·퀵슬롯 입력 전까지): 1 = 기본 공격 첫 단계, 2·3 = 퀵슬롯 앞 두 기술(self 제외), 4 = 반사 처치(self).
-    /// 이 목록 밖 기술도 직업 기술이면 서버가 받는다.
+    /// StressBot 이 고르는 기술(봇 단계 전까지): 기본 공격 첫 단계, 퀵슬롯 앞 두 기술(self 제외), 반사 처치(self).
+    /// 클라이언트 화면은 좌클릭(BasicSkills)과 퀵슬롯(QuickSkills)을 쓴다. 이 목록 밖 기술도 직업 기술이면 서버가 받는다.
     /// </summary>
     public IReadOnlyList<SkillSpec> Skills { get; init; } = [];
 
@@ -35,7 +35,7 @@ public sealed partial class ClassTable
         [CharacterClass.Archer] = "archer",
     };
 
-    // 임시 키 2·3 에 올리는 퀵슬롯 기술 수
+    // Skills 에 넣는 퀵슬롯 기술 수
     private const Int32 TemporaryQuickKeys = 2;
 
     private partial void OnLoaded(CsvTable table)

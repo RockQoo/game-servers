@@ -150,7 +150,7 @@ public partial class WorldScreen
             AddWaypointHere();
         }
 
-        var skill = _myClass.Skills.FirstOrDefault(spec => !spec.IsSelf);
+        var skill = _myClass.BasicAttack;
         link.Send(PacketId.C2WOfflineStart, new Packets.C2WOfflineStart([.. _offlineWaypoints], skill.Id).ToBytes());
         _hud.IncrementSent();
         _offlineStart = "sent";
@@ -177,15 +177,15 @@ public partial class WorldScreen
 
     // ---- 봇 고르기와 패널 ----
 
-    private void SelectBotAt(Vector2 screenPosition)
+    /// <summary>커서 아래 봇을 고르면 true. 빈 바닥이면 고른 봇을 풀고 false(좌클릭이 기본 공격으로 넘어간다).</summary>
+    private bool TrySelectBotAt(Vector2 screenPosition)
     {
         if (!_hasEntered || GroundAt(screenPosition) is not { } point)
         {
-            return;
+            return false;
         }
 
         var (x, y) = point;
-
         Int64? picked = null;
         var best = BotPickRadius * BotPickRadius;
         foreach (var (unitId, other) in _others)
@@ -205,6 +205,8 @@ public partial class WorldScreen
                 _hud.AddSystemLine($"봇 {_others[id].Name} 을(를) 골랐습니다. 빈 바닥을 누르면 가장 가까운 봇으로 돌아갑니다.");
             }
         }
+
+        return picked is not null;
     }
 
     private void UpdateBotPanel()

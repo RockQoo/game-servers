@@ -49,9 +49,8 @@ public partial class WorldScreen
                 break;
 
             case ShopDemoStep.Buy:
-                var reflect = _myClass.Skills.Select((skill, slot) => skill.IsSelf ? slot : -1)
-                    .FirstOrDefault(slot => slot >= 0, -1);
-                NextShopDemoStep(ShopDemoStep.SpendMp, "데모: 반사 처치(키 4)로 MP를 씁니다.");
+                var reflect = ReflectSkillIndex();
+                NextShopDemoStep(ShopDemoStep.SpendMp, "데모: 반사 처치로 MP를 씁니다.");
                 if (reflect >= 0)
                 {
                     TryUseSelfSkill(reflect, isManual: true);

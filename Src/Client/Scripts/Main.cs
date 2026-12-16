@@ -50,17 +50,17 @@ public sealed record ClientOptions(
             ParsePoint(Value("goto", string.Empty)),
             // 시야 격자(F3)를 끈 채 시작 = 평소 카메라
             !args.Contains("--no-aoi"),
-            // bag | mail: 스크린샷 확인용으로 그 창을 연 채 시작
+            // bag | mail | skills: 스크린샷 확인용으로 그 창을 연 채 시작
             Value("open", string.Empty),
             // 입장 때 나에게 우편 N통(확인용)
             Int32.TryParse(Value("send-mail", "0"), out var sendMail) ? Math.Clamp(sendMail, 0, MaxSendMail) : 0,
-            // 순회하지 않고 제자리(--goto)에서 사거리 안의 가장 가까운 대상을 자동으로 때린다(경계 전투 확인용)
+            // 순회하지 않고 가장 가까운 대상을 자동으로 때린다(--goto 로 선 자리, 기본 공격이 닿지 않으면 다가간다)
             args.Contains("--fight"),
             // PvP(P)를 켠 채 시작
             args.Contains("--pvp"),
             // 새 이름일 때 자동 로그인이 고를 직업(knight | mage). ask = 직업 선택 화면에서 멈춘다(스크린샷용)
             Value("class", "knight"),
-            // 반사 처치(키 4)를 쓸 수 있을 때마다 몬스터가 가까우면 저절로 켠다(사냥터 확인용, Docs/farming.html)
+            // 반사 처치를 쓸 수 있을 때마다 몬스터가 가까우면 저절로 켠다(사냥터 확인용, Docs/farming.html)
             args.Contains("--reflect"),
             // 입장하면 경로 지점 4개를 걸어가며 찍고 오프라인 모드를 시작한다(Scripts/demo-offline.ps1, Docs/offline-mode.html)
             args.Contains("--offline-demo"),

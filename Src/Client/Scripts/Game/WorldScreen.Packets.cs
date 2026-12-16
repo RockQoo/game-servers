@@ -381,6 +381,10 @@ public partial class WorldScreen
             {
                 _hud.ToggleMail();
             }
+            else if (_main.Options.Open == "skills")
+            {
+                _hud.ToggleSkills();
+            }
         }
         Main.Log($"입장 스냅샷 gold={gold} stacks={items.Count} mails={mails.Count}/{totalMails}");
     }

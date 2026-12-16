@@ -46,7 +46,7 @@ public partial class WorldScreen
                 // 서버가 쓰지 않은 쿨다운을 되돌린다(Cooldown 이면 잠시 뒤 다시)
                 _skillReadyTimes[restore.Slot] = restore.ReadyAt;
             }
-            else if (AttackCooldown.OnRejected(_myClass.Skills, _skillReadyTimes, refusedSkill, reason,
+            else if (AttackCooldown.OnRejected(_mySkills, _skillReadyTimes, refusedSkill, reason,
                 Now) is { } retry)
             {
                 // Cooldown 거절은 지연 차이라 잠시 뒤 다시
@@ -139,15 +139,7 @@ public partial class WorldScreen
                 break;
 
             case SkillPhase.Move:
-                // 돌진·점멸: 서버는 요청 순간 옮겼다. 결과(판정)와 상관없이 이 자리를 받아들인다.
-                if (isMine)
-                {
-                    AdoptForcedPosition(notify.AimAt.X, notify.AimAt.Y);
-                    _casterMovedMe++;
-                }
-
-                ViewOf(notify.Caster)?.DashTo(ToWorld(notify.AimAt.X, notify.AimAt.Y),
-                    notify.DurationMs / (float)SkillSpec.MsPerSecond, spec is { CasterMove: SkillMove.Blink });
+                OnCasterMove(notify, spec, isMine);
                 return;
 
             case SkillPhase.EffectStart:
@@ -174,6 +166,22 @@ public partial class WorldScreen
         {
             _warnings.OnNotify(notify.Caster, notify.Skill, notify.Target, notify.Phase, notify.DurationMs, Now);
         }
+    }
+
+    // 돌진·점멸: 서버는 요청 순간 옮겼다. 결과(판정)와 상관없이 이 자리를 받아들인다.
+    // 내 것은 미끄러지는 동안 걷기를 막는다: 걸음이 미끄러지는 목표를 바꾸면 돌진이 중간에 꺾여 보인다.
+    private void OnCasterMove(Packets.Z2CSkillNotify notify, SkillSpec? spec, bool isMine)
+    {
+        var seconds = notify.DurationMs / (float)SkillSpec.MsPerSecond;
+        if (isMine)
+        {
+            AdoptForcedPosition(notify.AimAt.X, notify.AimAt.Y);
+            _dodgeLockUntil = Math.Max(_dodgeLockUntil, Now + seconds);
+            _casterMovedMe++;
+        }
+
+        ViewOf(notify.Caster)?.DashTo(ToWorld(notify.AimAt.X, notify.AimAt.Y), seconds,
+            spec is { CasterMove: SkillMove.Blink });
     }
 
     // 서버는 이미 그 자리로 옮겼다(뒤따르는 이동 알림도 같은 자리). 걸어가지 않고 빠르게 미끄러지게만 그린다.
@@ -224,7 +232,8 @@ public partial class WorldScreen
         var hitDelay = 0.0;
         if (attackerView is not null)
         {
-            if (targetView is not null)
+            // 내가 보는 방향은 다음 기술의 조준이라 결과로 돌리지 않는다(범위 기술은 대상이 여럿이다).
+            if (targetView is not null && attacker != _myId)
             {
                 attackerView.FaceTowards(targetView.Position);
             }
@@ -301,8 +310,8 @@ public partial class WorldScreen
             _hitsAcross++;
         }
 
-        // 자동 순회 중엔 줄이 너무 많아 알리지 않는다.
-        if (!_isTouring)
+        // 자동 순회·제자리 자동 공격 중엔 줄이 너무 많아 알리지 않는다.
+        if (!_isTouring && !_main.Options.IsFightEnabled)
         {
             var who = _others.GetValueOrDefault(target) is { Kind: UnitKind.Player } ? "플레이어" : "몬스터";
             var judged = string.Empty;
@@ -321,134 +330,6 @@ public partial class WorldScreen
             var name = skillSpec?.Name ?? "공격";
             _hud.AddSystemLine(targetHp == 0 ? $"{name}: {who}에게 {damage} 피해, 쓰러뜨렸습니다.{judged}"
                     : $"{name}: {who}에게 {damage} 피해 (남은 HP {targetHp}){judged}");
-        }
-    }
-
-    /// <summary>
-    /// 판정은 서버가 한다: 여기서 거르는 것은 보내 봐야 거절될 것(사거리 밖·쿨다운·시전 중)뿐이다.
-    /// <paramref name="slot"/>이 없으면(자동 공격) 뒤 칸(큰 기술)부터 고른다.
-    /// </summary>
-    private void TryAttackNearest(Int32? slot = null)
-    {
-        if (_myHp <= 0 || _main.Link is not { IsConnected: true } link)
-        {
-            return;
-        }
-
-        var isManual = slot is not null;
-        if (slot is { } pressed && pressed >= _myClass.Skills.Count)
-        {
-            _hud.AddSystemLine($"{_myClass.Name}의 기술은 {SkillKeys()}입니다.");
-            return;
-        }
-
-        if (slot is { } self && _myClass.Skills[self].IsSelf)
-        {
-            TryUseSelfSkill(self, isManual: true);
-            return;
-        }
-
-        if (_cast.IsCasting(Now))
-        {
-            if (isManual)
-            {
-                _hud.AddSystemLine($"시전 중입니다 ({_cast.Until - Now:F1}초).");
-            }
-
-            return;
-        }
-
-        // 다른 존 대상은 서버가 사거리에 여유를 더하므로 여기서도 더한다(Docs/zone-boundary-combat.html).
-        // 가장 가까운 하나만 보면 안 된다: 그것이 사거리 밖일 때 조금 더 멀지만 여유 덕에 닿는 다른 존 대상을 놓친다.
-        var candidates = _others
-            .Where(pair => pair.Value.Hp > 0
-                && (pair.Value.Kind == UnitKind.Monster || (_isPvpOn && pair.Value.Kind == UnitKind.Player)))
-            .Select(pair => (pair.Key, pair.Value.Kind,
-                Distance: MathF.Sqrt(((pair.Value.X - _x) * (pair.Value.X - _x))
-                    + ((pair.Value.Y - _y) * (pair.Value.Y - _y))),
-                Slack: ZoneLayout.ZoneIdOf(pair.Value.X, pair.Value.Y) == _zoneId ? 0f : Skills.GhostRangeSlack))
-            .OrderBy(candidate => candidate.Distance)
-            .ToList();
-        var nearest = candidates.FirstOrDefault();
-        if (nearest.Key == 0)
-        {
-            if (isManual)
-            {
-                _hud.AddSystemLine(_isPvpOn ? "보이는 대상이 없습니다." : "보이는 몬스터가 없습니다. (P: 플레이어도 대상에)");
-            }
-
-            return;
-        }
-
-        // 걷는 중엔 시전 없는 기술만: 걸으면 서버가 시전을 취소한다. 막 멈춘 직후도 걷는 것으로 본다(마지막 이동이 다음 서버 틱에 들어간다).
-        var isWalking =
-            _isTouring || (_main.Options.Goto is not null && !_hasReachedGoto)
-            || Now - _steppedAt < StandStillBeforeCast;
-        Int32[] skillIndices = slot is { } only
-            ? [only]
-            : [.. Enumerable.Range(0, _myClass.Skills.Count).Reverse()
-                .Where(index => !_myClass.Skills[index].IsSelf && (!isWalking || _myClass.Skills[index].CastMs == 0))];
-        SendFirstReadySkill(link, skillIndices, candidates, nearest, isManual);
-    }
-
-    private void SendFirstReadySkill(GameLink link, Int32[] skillIndices,
-        List<(Int64 Key, UnitKind Kind, float Distance, float Slack)> candidates,
-        (Int64 Key, UnitKind Kind, float Distance, float Slack) nearest, bool isManual)
-    {
-        foreach (var index in skillIndices)
-        {
-            var skill = _myClass.Skills[index];
-            var target = candidates.FirstOrDefault(candidate => candidate.Distance <= skill.Range + candidate.Slack);
-            if (target.Key == 0)
-            {
-                if (isManual)
-                {
-                    var what = nearest.Kind == UnitKind.Player ? "플레이어" : "몬스터";
-                    var slack = nearest.Slack > 0 ? $" + 경계 여유 {nearest.Slack:F0}" : string.Empty;
-                    _hud.AddSystemLine(
-                        $"{skill.Name} 사거리({skill.Range:0.#}{slack}) 밖입니다. 가장 가까운 {what}까지 {nearest.Distance:F1}");
-                }
-
-                continue;
-            }
-
-            if (Now < _skillReadyTimes[index])
-            {
-                if (isManual)
-                {
-                    _hud.AddSystemLine($"{skill.Name} 재사용 대기 중 ({_skillReadyTimes[index] - Now:F1}초)");
-                }
-
-                continue;
-            }
-
-            if (!HasMpFor(skill, isManual))
-            {
-                continue;
-            }
-
-            var aimAt = _others[target.Key];
-            link.Send(PacketId.C2ZAttack, Packets.Attack(skill.NeedsTarget ? target.Key : 0, skill.Id,
-                Packets.AimToward(_x, _y, aimAt.X, aimAt.Y)));
-            _hud.IncrementSent();
-            // 시전 기술은 서버의 시전 시작 통지가 동작을 정하므로 예측하지 않는다.
-            if (skill.CastMs == 0 && _mine is not null)
-            {
-                if (ViewOf(target.Key) is { } targetView)
-                {
-                    _mine.FaceTowards(targetView.Position);
-                }
-
-                _mine.PlayAttack(skill.Clip, skill.FirstHitMs);
-                _prediction.OnSent(skill.Id, Now);
-                MarkSwing(_myId, skill.Id, skill);
-            }
-
-            _skillReadyTimes[index] = AttackCooldown.OnSent(Now, skill.Cooldown);
-            // 시전 통지가 오기 전에도 다른 기술을 보내지 않게 미리 막는다(통지가 오면 그 값으로 맞추고, 거절되면 푼다).
-            _cast.OnSent(skill, Now);
-            _attacksSent++;
-            return;
         }
     }
 

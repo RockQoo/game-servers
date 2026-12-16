@@ -224,13 +224,12 @@ public partial class WorldScreen
         _hud.IncrementSent();
     }
 
-    /// <summary>단축키 5 = HP 물약, 6 = MP 물약. 같은 종류 묶음 중 먼저 생긴 것을 먹는다.</summary>
-    private void UsePotion(bool isMpPotion)
+    /// <summary>퀵슬롯의 소모품(기본 5 = HP 물약, 6 = MP 물약). 같은 종류 묶음 중 먼저 생긴 것을 먹는다.</summary>
+    private void UseQuickItem(UInt16 type)
     {
-        var what = isMpPotion ? "MP 물약" : "HP 물약";
-        if (Shop.PotionFor(GameData.Instance, isMpPotion) is not { } type || _bag.FirstOf(type) is not { } stack)
+        if (_bag.FirstOf(type) is not { } stack)
         {
-            _hud.AddSystemLine($"가방에 {what}이 없습니다. 마을 상점에서 살 수 있습니다.");
+            _hud.AddSystemLine($"가방에 {LootView.NameOf(type)}이 없습니다. 마을 상점에서 살 수 있습니다.");
             return;
         }
 
@@ -247,7 +246,8 @@ public partial class WorldScreen
 
         if (isManual)
         {
-            _hud.AddSystemLine($"{skill.Name}: MP가 모자랍니다 (필요 {skill.MpCost}, 지금 {_myMp}). 6으로 MP 물약을 먹을 수 있습니다.");
+            _hud.AddSystemLine($"{skill.Name}: MP가 모자랍니다 (필요 {skill.MpCost}, 지금 {_myMp}). " +
+                "퀵슬롯의 MP 물약(기본 6)을 먹을 수 있습니다.");
         }
 
         return false;

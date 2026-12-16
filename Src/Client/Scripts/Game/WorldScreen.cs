@@ -41,7 +41,6 @@ public partial class WorldScreen : Node, IPacketScreen
     private const Int32 ShortIdModulo = 10000;
     // 작은 존에서 순회 점을 가운데에서 비키는 거리는 한 변의 1/4 까지
     private const Int32 TourOffsetZoneDivisor = 4;
-    private const Int32 Key4SkillSlot = 3;
     // 회피 거리를 꽉 채우면 float 오차로 서버 상한을 넘을 수 있다
     private const float DodgeDistanceMargin = 0.01f;
     // 밀린 직후 회피 입력을 잠깐 막는다
@@ -80,7 +79,8 @@ public partial class WorldScreen : Node, IPacketScreen
     private readonly HashSet<Int64> _seenGhostIds = [];
     private readonly HashSet<Int64> _unconfirmedIds = [];
     private double _unconfirmedUntil;
-    private readonly double[] _skillReadyTimes = new double[ClassTable.MaxSkills];
+    // _mySkills 와 같은 번호
+    private readonly double[] _skillReadyTimes;
     // 시전이 끝나기 전엔 다른 기술을 보내지 않는다(서버가 Casting 으로 거절)
     private readonly CastLock _cast = new();
     private readonly SelfSkillCooldown _selfSkill = new();
@@ -193,6 +193,8 @@ public partial class WorldScreen : Node, IPacketScreen
         _main = main;
         _login = login;
         _myClass = ClassOf((Byte)login.Class) ?? GameData.Instance.Get<ClassSpec>((UInt32)CharacterClass.Knight)!.Value;
+        _mySkills = [.. _myClass.BasicSkills, .. _myClass.QuickSkills];
+        _skillReadyTimes = new double[_mySkills.Count];
         _myLevel = login.Level;
         _myMaxHp = MaxHpFor(_myLevel);
         _myHp = _myMaxHp;
@@ -233,11 +235,19 @@ public partial class WorldScreen : Node, IPacketScreen
         _camera = new Camera3D { Fov = CameraFov };
         world.AddChild(_camera);
 
-        _hud = new Hud(this, _main, _login);
-        AddChild(_hud);
-        _hud.AddSystemLine($"{_login.Name}({_myClass.Name})(으)로 로그인했습니다. 기술 {SkillKeys()}. 존 배정을 기다립니다...");
+        BuildHud();
         _main.Summary = () => _hasEntered ? BuildSummary() : null;
         UpdateCamera(1f);
+    }
+
+    /// <summary>HUD를 붙이고 기술 창·퀵슬롯을 채운 뒤 접속 안내를 띄운다.</summary>
+    private void BuildHud()
+    {
+        _hud = new Hud(this, _main, _login);
+        AddChild(_hud);
+        _hud.SetSkills(_myClass);
+        LoadQuickSlots();
+        _hud.AddSystemLine($"{_login.Name}({_myClass.Name})(으)로 로그인했습니다. {ControlsHint()}. 존 배정을 기다립니다...");
     }
 
     public override void _ExitTree() => _main.Summary = null;
@@ -253,8 +263,8 @@ public partial class WorldScreen : Node, IPacketScreen
 
     private static string ClassTag(ClassSpec? spec) => spec is { } known ? $" [{known.Name}]" : string.Empty;
 
-    private string SkillKeys() =>
-        string.Join(" · ", _myClass.Skills.Select((skill, index) => $"{index + 1} {skill.Name}"));
+    private string ControlsHint() =>
+        $"좌클릭 {string.Join(" → ", _myClass.BasicSkills.Select(skill => skill.Name))} · 1~0 퀵슬롯 · K 기술 창";
 
     // ---- 프레임 ----
 
@@ -307,8 +317,11 @@ public partial class WorldScreen : Node, IPacketScreen
         if ((_isTouring || _main.Options.IsFightEnabled) && now - _autoAttackAt >= AutoAttackInterval)
         {
             _autoAttackAt = now;
-            TryAttackNearest();
+            AutoAttack();
         }
+
+        UpdateBasicAttackBuffer();
+        RefreshQuickSlots();
 
         if (_main.Options.IsReflectEnabled)
         {

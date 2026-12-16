@@ -13,7 +13,7 @@ public partial class WorldScreen
             return;
         }
 
-        var skill = _myClass.Skills[index];
+        var skill = _mySkills[index];
         if (!IsSelfSkillReady(index, skill, isManual) || !HasMpFor(skill, isManual))
         {
             return;
@@ -47,8 +47,7 @@ public partial class WorldScreen
 
     private void TryAutoReflect()
     {
-        var index =
-            _myClass.Skills.Select((skill, slot) => skill.IsSelf ? slot : -1).FirstOrDefault(slot => slot >= 0, -1);
+        var index = ReflectSkillIndex();
         if (index < 0 || Now < _reflectUntil || Now < _skillReadyTimes[index])
         {
             return;
@@ -60,6 +59,20 @@ public partial class WorldScreen
         {
             TryUseSelfSkill(index, isManual: false);
         }
+    }
+
+    // 퀵슬롯에 올렸는지와 상관없이 직업 기술에서 찾는다(--reflect·--shop-demo). 없으면 -1.
+    private Int32 ReflectSkillIndex()
+    {
+        for (var index = 0; index < _mySkills.Count; index++)
+        {
+            if (_mySkills[index].Effect == SkillEffect.ReflectKill)
+            {
+                return index;
+            }
+        }
+
+        return -1;
     }
 
     private string ReflectTag() => ReflectSecondsLeft() is > 0 and var left ? $"  [반사 {left}]" : string.Empty;
