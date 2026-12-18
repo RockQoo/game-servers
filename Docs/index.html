@@ -710,7 +710,7 @@ gateway-&gt;TrySendPacket(W2GClientBundle,         // 해석 안 함
       <div class="f1"><b>증상</b>봇 500명일 때, 이동 요청에 대한 응답이 최대 187초(3분) 지연됐다. World 메모리는 5.4GB까지 늘었다.</div>
       <div class="f2"><b>원인</b>패킷 하나 보낼 때마다 OS에 보내기 명령을 따로 걸었다. 게다가 이동 입력 하나마다 보는 사람 수만큼 알림을 만들어서, 보낼 패킷이 1,300만 개까지 쌓였다.</div>
       <div class="f3"><b>수정</b>쌓인 패킷은 보내기 명령 한 번에 다 보낸다. 이동 알림은 입력마다가 아니라 50ms마다 받는 사람별로 한 통만 보낸다.</div>
-      <div class="f4"><b>결과</b>늦은 확인 0건. World 메모리 5.4GB → 16MB. Gateway가 쓴 CPU 시간 477초 → 47초.</div>
+      <div class="f4"><b>결과</b>3초 넘게 지연된 응답 0건. World 메모리 5.4GB → 16MB. Gateway가 쓴 CPU 시간 477초 → 47초.</div>
     </div>
     <svg viewBox="0 0 960 120" role="img" aria-label="송신 묶기 전후">
       <text x="10" y="30" font-size="13" font-weight="700" class="tb">전</text>

@@ -124,7 +124,13 @@ C++23 / Windows IOCP 분산 게임 서버(Gateway → World → Zone). **면접�
   전투 판정, 존 이동), World DB 트랜잭션과 로그인 흐름 핵심, 패킷·데이터 생성 결과(바이트·스냅샷). 기능을 더할 때마다, 리뷰 지적마다 테스트를 쌓지 않는다.
   리뷰 지적의 사실 확인 TC 는 계속 쓰되 이 범위 밖이면 확인이 끝난 뒤 지운다(결과는 code-review 기록에 남긴다).
 - 테스트가 실패하면 테스트를 고치기 전에 Core 동작부터 의심한다(예: 연결이 산 채 `Service::Stop` 하면 상대가 끊김을 못 받던 버그를 테스트가 찾았다).
-- 제출 zip은 `git archive --prefix=game-servers/ HEAD README.md Directory.Build.props vcpkg.json .gitattributes .gitignore Src Shared Tools Scripts Docs`로 `Interview/game-servers.zip`에 만든다. CLAUDE.md는 넣지 않는다.
+- **제출 zip은 서버 코드만 넣는다**(2026-12-18 사용자 결정). 문서는 안내 PDF 하나뿐이고 README·Docs·Client·Tools는 넣지 않는다.
+  1. `git archive --prefix=game-servers/ HEAD Directory.Build.props vcpkg.json Src/Server Shared Scripts/start-servers.ps1 Scripts/stop-servers.ps1 Scripts/zone-servers.ps1 ':(exclude)Src/Server/Sql/README.md'`를 푼다.
+  2. 푼 사본의 `Src/Server/Server.slnx`에서 `/Tools/`(CodeGen) 폴더 항목을 지운다(Tools가 없어 VS에서 "로드 안 됨"으로 보인다).
+  3. `game-servers/` 맨 위에 bat 3개(`1_VS2026으로_열기.bat`, `2_서버_실행.bat`, `3_서버_종료.bat`)를 넣는다. 원본은 `Interview/resume/game-servers-guide/bat/`.
+  4. zip 최상위는 `00_포트폴리오_안내.pdf`(원본 `Interview/resume/game-servers-guide/guide.html`) + `game-servers/`. 압축 전에 `.out`·`.vs`를 지운다.
+  5. zip 안 경로는 `/`, 이름은 UTF-8 표시로 만든다. PowerShell 5.1의 `ZipFile.CreateFromDirectory`는 경로를 `\`로 써서 쓰지 않는다(항목마다 `CreateEntryFromFile`에 `/` 경로를 준다).
+  - DB(SQL Server)가 없어도 서버 6개는 뜨고 Zone 등록·서버 간 연결까지 된다(2026-12-18 확인). CLAUDE.md는 넣지 않는다.
 - `.ps1`은 UTF-8 **BOM 있음**(Windows PowerShell 5.1이 BOM 없는 한글을 CP949로 읽는다). 나머지 소스는 BOM 없음.
 - DB 접근(ODBC 커넥션·풀·커맨드·예외)은 `Core/Src/Db`에 있다(2026-12-03 World에서 옮김). SP 이름과 결과 해석은 서버 쪽이다.
   커넥션은 `Core::DbConnectionPool`이 소유한다. `thread_local` 객체로 되돌리지 않는다(스레드 종료 때 ODBC 교착, 2026-12-03 수정).
