@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>송신 묶기: 봇 500명에서 이동 확인이 187초 늦던 문제</title>
+<title>송신 묶기: 봇 500명일 때 이동 요청에 대한 응답이 187초 지연된 문제</title>
 <style>
   :root { --bg:#ffffff; --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --card:#f6f8fa; --accent:#0969da;
           --good:#1a7f37; --goodbg:#e6f4ea; --bad:#cf222e; --badbg:#ffebe9; --warnbg:#fff8c5;
@@ -69,7 +69,7 @@
 
 <header>
   <a class="more" href="index.html#fix">← 기록 목록</a>
-  <h1>송신 묶기: 봇 500명에서 이동 확인이 187초 늦던 문제</h1>
+  <h1>송신 묶기: 봇 500명일 때 이동 요청에 대한 응답이 187초 지연된 문제</h1>
   <p class="lead">커밋 <code>ff352d4</code>(Session 송신 묶기) · <code>cc61e88</code>(이동 알림을 틱마다 묶기) · 기준 <code>b97e56d</code> · 이어지는 기록은 <a href="client-bundle.html">ClientBundle</a></p>
 </header>
 
@@ -79,17 +79,17 @@
 <section id="issue">
   <h2>① 이슈</h2>
   <ul>
-    <li>봇 500명이 접속해 사냥하자, 내가 움직였다는 서버의 확인이 최대 187초 늦게 왔다.</li>
+    <li>봇 500명이 접속해 사냥하자, 이동 요청에 대한 서버 응답이 최대 187초 지연됐다.</li>
     <li>연결은 끊기지 않았지만 몬스터 위치도 늦게 받아서 전투가 거의 진행되지 않았다.</li>
     <li>이때 World 서버는 Gateway로 보낼 패킷을 1,313만 개 쌓아 두고 있었고, 메모리는 5.4GB까지 늘었다.</li>
     <li>봇 50명과 200명에서는 늦은 시간이 3초 미만이었다.</li>
   </ul>
   <div class="nums">
-    <div class="num"><small>이동 확인이 늦은 최대 시간</small>187초</div>
+    <div class="num"><small>이동 응답이 지연된 최대 시간</small>187초</div>
     <div class="num"><small>World가 보내지 못하고 쌓아 둔 패킷</small>1,313만 개</div>
     <div class="num"><small>World 메모리</small>5.4GB</div>
   </div>
-  <p class="note">측정 조건: 부하 봇(<code>Tools/StressBot</code>) 500명, 240초. "이동 확인"은 봇이 보낸 이동에 대해 서버가 확정한 위치가 돌아오는 것이다. 에코(Echo)는 받는 스레드가 바로 돌려줘서 게임 처리가 멈춰도 오기 때문에 기준으로 쓰지 않았다.</p>
+  <p class="note">측정 조건: 부하 봇(<code>Tools/StressBot</code>) 500명, 240초. "이동 응답"은 봇이 보낸 이동 요청에 대해 서버가 확정한 위치가 돌아오는 것이다. 에코(Echo)는 받는 스레드가 바로 돌려줘서 게임 처리가 멈춰도 오기 때문에 기준으로 쓰지 않았다.</p>
 </section>
 
 <!-- ② 문제 지점 -->
@@ -204,7 +204,7 @@
   <ol>
     <li>세션 송신(<code>ff352d4</code>): 어느 스레드든 잠금 안에서 버퍼(<code>_pendingBytes</code>)에 이어 붙이기만 한다. 보내기 예약이 없을 때만 네트워크 스레드에 한 번 넘긴다.</li>
     <li>네트워크 스레드는 쌓인 바이트를 통째로 <code>WSASend</code> 한다. 보내는 동안 쌓인 것은 다음 번에 같이 나간다.</li>
-    <li>Zone 이동 알림(<code>cc61e88</code>): 요청 처리 스레드 큐(BASIC)는 요청을 검사하고 마지막 위치만 기록한다. 틱(50ms마다 도는 갱신) 끝의 <code>UpdateAoi</code>가 확정된 이동을 모아 받는 사람별 목록 하나(<code>Z2CMoveNotify</code>)로 보낸다. 자기 이동 확인과 몬스터 이동도 같은 목록에 들어간다.</li>
+    <li>Zone 이동 알림(<code>cc61e88</code>): 요청 처리 스레드 큐(BASIC)는 요청을 검사하고 마지막 위치만 기록한다. 틱(50ms마다 도는 갱신) 끝의 <code>UpdateAoi</code>가 확정된 이동을 모아 받는 사람별 목록 하나(<code>Z2CMoveNotify</code>)로 보낸다. 자기 이동 요청에 대한 응답과 몬스터 이동도 같은 목록에 들어간다.</li>
     <li>존 틱은 100ms에서 50ms로 줄였다. 클라이언트가 이동을 보내는 주기와 같게 맞췄다.</li>
   </ol>
 </section>
@@ -290,7 +290,7 @@ context.zone.NotifyNear(context.player.GetUnitId(),
     <rect class="k4" x="470" y="9" width="14" height="12"/><text x="490" y="20" font-size="12">세션 송신 묶기(ff352d4)</text>
     <rect class="good" x="650" y="9" width="14" height="12"/><text x="670" y="20" font-size="12">이동 알림 틱 묶기(cc61e88)</text>
 
-    <text x="20" y="54" font-size="12.5" font-weight="700">이동 확인이 늦은 최대 시간</text>
+    <text x="20" y="54" font-size="12.5" font-weight="700">이동 응답이 지연된 최대 시간</text>
     <text x="20" y="72" font-size="11" class="m">1회 / 2회, 초</text>
     <rect class="bad" x="330" y="42" width="395" height="14"/><text x="731" y="54" font-size="11.5">195.9 / 201.4</text>
     <rect class="k4" x="330" y="60" width="115" height="14"/><text x="451" y="72" font-size="11.5">66.6 / 49.3</text>
@@ -337,8 +337,8 @@ context.zone.NotifyNear(context.player.GetUnitId(),
     <summary>성능 전체 표와 측정 조건</summary>
     <table>
       <tr><th>지표 (1회 / 2회)</th><th>묶기 전 (b97e56d)</th><th>세션 송신 묶기 (ff352d4)</th><th>이동 알림 틱 묶기 (cc61e88)</th></tr>
-      <tr><td>이동 확인이 3초 넘게 늦은 봇 (STALL 보고 줄)</td><td class="n">45 / 45</td><td class="n">45 / 42</td><td class="n"><b style="color:var(--good)">0 / 0</b></td></tr>
-      <tr><td>이동 확인이 늦은 최대 시간(초)</td><td class="n">195.9 / 201.4</td><td class="n">66.6 / 49.3</td><td class="n"><b style="color:var(--good)">3초 미만</b></td></tr>
+      <tr><td>이동 응답이 3초 넘게 지연된 봇 (STALL 보고 줄)</td><td class="n">45 / 45</td><td class="n">45 / 42</td><td class="n"><b style="color:var(--good)">0 / 0</b></td></tr>
+      <tr><td>이동 응답이 지연된 최대 시간(초)</td><td class="n">195.9 / 201.4</td><td class="n">66.6 / 49.3</td><td class="n"><b style="color:var(--good)">3초 미만</b></td></tr>
       <tr><td>World CPU 시간(초)</td><td class="n">694.6 / 802.7</td><td class="n">612.1 / 455.0</td><td class="n"><b style="color:var(--good)">21.4 / 21.3</b></td></tr>
       <tr><td>World 최대 메모리(MB)</td><td class="n">8,075 / 12,336</td><td class="n">3,746 / 3,769</td><td class="n"><b style="color:var(--good)">21 / 20</b></td></tr>
       <tr><td>Gateway CPU 시간(초)</td><td class="n">268.8 / 223.9</td><td class="n">459.2 / 452.1</td><td class="n"><b style="color:var(--good)">56.8 / 45.6</b></td></tr>
@@ -381,7 +381,7 @@ context.zone.NotifyNear(context.player.GetUnitId(),
     </ul>
     <table>
       <tr><th>항목</th><th>이전</th><th>이후</th><th>배율 (이후 ÷ 이전)</th></tr>
-      <tr><td>이동 확인이 늦은 최대 시간</td><td>187초</td><td>3초 미만 (STALL 0)</td><td>×0.017 미만</td></tr>
+      <tr><td>이동 응답이 지연된 최대 시간</td><td>187초</td><td>3초 미만 (STALL 0)</td><td>×0.017 미만</td></tr>
       <tr><td>World 메모리</td><td>5.4GB</td><td>16MB</td><td>단위 환산 기준 미기록</td></tr>
       <tr><td>Gateway CPU 시간</td><td>477초</td><td>47초</td><td>×0.099</td></tr>
       <tr><td>World CPU 시간</td><td>747초</td><td>38초</td><td>×0.051</td></tr>
